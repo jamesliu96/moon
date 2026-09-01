@@ -1,310 +1,425 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Lunar Almanac & Observatory Panel</title>
-  <link rel="icon" type="image/png" href="/favicon.png">
-  <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico">
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-  <style>
-    .moon-wrapper {
-      transform: translate(-50%, -50%);
-      transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
-    }
-  </style>
-</head>
-
-<body
-  class="flex min-h-screen flex-col items-center justify-center bg-black text-white font-sans gap-8 select-none antialiased">
-  <div class="flex rounded-xl bg-slate-950 p-1 border border-slate-800/60 shadow-2xl z-10 backdrop-blur-md">
-    <button id="btn-sky"
-      class="rounded-lg px-5 py-2 text-xs font-semibold uppercase tracking-wider transition-all duration-200 cursor-pointer bg-slate-800 text-white shadow-md">Sky</button>
-    <button id="btn-sphere"
-      class="rounded-lg px-5 py-2 text-xs font-semibold uppercase tracking-wider transition-all duration-200 cursor-pointer text-slate-400 hover:text-slate-200">Sphere</button>
-  </div>
-
-  <div id="app" class="flex flex-col items-center justify-center min-h-[520px]">
-    <div id="status"
-      class="text-sm font-medium text-slate-500 tracking-wide animate-pulse bg-slate-900/40 px-4 py-2 rounded-full border border-slate-800/30">
-      Acquiring geolocation... Please allow location access.
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lunar Almanac & Observatory Panel</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+      .moon-wrapper {
+        transform: translate(-50%, -50%);
+        transition:
+          left 300ms ease,
+          top 300ms ease;
+      }
+    </style>
+  </head>
+  <body
+    class="flex min-h-screen flex-col items-center justify-center bg-black text-white font-sans gap-8 select-none antialiased p-4"
+  >
+    <div
+      class="flex rounded-xl bg-slate-950 p-1 border border-slate-800/60 shadow-2xl z-10 backdrop-blur-md"
+    >
+      <button
+        id="btn-sky"
+        class="rounded-lg px-5 py-2 text-xs font-semibold uppercase tracking-wider transition-all duration-200 cursor-pointer bg-slate-800 text-white shadow-md"
+      >
+        Sky
+      </button>
+      <button
+        id="btn-sphere"
+        class="rounded-lg px-5 py-2 text-xs font-semibold uppercase tracking-wider transition-all duration-200 cursor-pointer text-slate-400 hover:text-slate-200"
+      >
+        Sphere
+      </button>
     </div>
-    <div id="view-container" class="transition-all duration-500 opacity-0 scale-95"></div>
-  </div>
 
-  <script>
-    const toJulianDate = (date) => date.getTime() / 86400000 + 2440587.5;
+    <div
+      id="app"
+      class="flex flex-col items-center justify-center w-full max-w-lg aspect-square"
+    >
+      <div
+        id="status"
+        class="text-sm font-medium text-slate-500 tracking-wide animate-pulse bg-slate-900/40 px-4 py-2 rounded-full border border-slate-800/30"
+      >
+        Acquiring geolocation...
+      </div>
+      <div
+        id="view-container"
+        class="transition-all duration-500 opacity-0 scale-95 w-full h-full flex items-center justify-center"
+      ></div>
+    </div>
 
-    const getSunCoords = (n) => {
-      const L = (280.46 + 0.9856474 * n) % 360;
-      const g = (((357.528 + 0.9856003 * n) % 360) * Math.PI) / 180;
-      const lambda = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) % 360;
-      const epsilon = ((23.439 - 0.0000004 * n) * Math.PI) / 180;
-      const lambdaRad = (lambda * Math.PI) / 180;
-      return {
-        lambda,
-        alpha: Math.atan2(Math.cos(epsilon) * Math.sin(lambdaRad), Math.cos(lambdaRad)),
-        delta: Math.asin(Math.sin(epsilon) * Math.sin(lambdaRad)),
+    <script>
+      "use strict";
+
+      const toJulianDate = (date) => date.getTime() / 86400000 + 2440587.5;
+
+      const getSunCoords = (n) => {
+        const L = (280.46 + 0.9856474 * n) % 360;
+        const g = (((357.528 + 0.9856003 * n) % 360) * Math.PI) / 180;
+        const lambda = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) % 360;
+        const epsilon = ((23.439 - 0.0000004 * n) * Math.PI) / 180;
+        const lambdaRad = (lambda * Math.PI) / 180;
+        return {
+          lambda,
+          alpha: Math.atan2(
+            Math.cos(epsilon) * Math.sin(lambdaRad),
+            Math.cos(lambdaRad),
+          ),
+          delta: Math.asin(Math.sin(epsilon) * Math.sin(lambdaRad)),
+        };
       };
-    };
 
-    const getMoonCoords = (n) => {
-      const L0 = (218.316 + 13.176396 * n) % 360;
-      const M = (((134.963 + 13.064993 * n) % 360) * Math.PI) / 180;
-      const F = (((93.272 + 13.22935 * n) % 360) * Math.PI) / 180;
-      const lambda = (L0 + 6.289 * Math.sin(M)) % 360;
-      const beta = (5.128 * Math.sin(F) * Math.PI) / 180;
-      const lambdaRad = (lambda * Math.PI) / 180;
-      const epsilon = ((23.439 - 0.0000004 * n) * Math.PI) / 180;
-      return {
-        L0, lambda, beta,
-        alpha: Math.atan2(Math.sin(lambdaRad) * Math.cos(epsilon) - Math.tan(beta) * Math.sin(epsilon), Math.cos(lambdaRad)),
-        delta: Math.asin(Math.sin(beta) * Math.cos(epsilon) + Math.cos(beta) * Math.sin(epsilon) * Math.sin(lambdaRad)),
+      const getMoonCoords = (n) => {
+        const L0 = (218.316 + 13.176396 * n) % 360;
+        const M = (((134.963 + 13.064993 * n) % 360) * Math.PI) / 180;
+        const F = (((93.272 + 13.22935 * n) % 360) * Math.PI) / 180;
+        const lambda = (L0 + 6.289 * Math.sin(M)) % 360;
+        const beta = (5.128 * Math.sin(F) * Math.PI) / 180;
+        const lambdaRad = (lambda * Math.PI) / 180;
+        const epsilon = ((23.439 - 0.0000004 * n) * Math.PI) / 180;
+        return {
+          L0,
+          lambda,
+          beta,
+          alpha: Math.atan2(
+            Math.sin(lambdaRad) * Math.cos(epsilon) -
+              Math.tan(beta) * Math.sin(epsilon),
+            Math.cos(lambdaRad),
+          ),
+          delta: Math.asin(
+            Math.sin(beta) * Math.cos(epsilon) +
+              Math.cos(beta) * Math.sin(epsilon) * Math.sin(lambdaRad),
+          ),
+        };
       };
-    };
 
-    const toHorizontal = (alpha, delta, n, utHour, lat, lng, altMeters, isMoon = false) => {
-      const GMST0 = (100.46 + 0.985647 * Math.floor(n)) % 360;
-      let LST = (GMST0 + utHour * 15 * 1.0027379 + lng) % 360;
-      if (LST < 0) LST += 360;
-      let HA = (LST * Math.PI) / 180 - alpha;
-      HA = Math.atan2(Math.sin(HA), Math.cos(HA));
+      const toHorizontal = (
+        alpha,
+        delta,
+        n,
+        utHour,
+        lat,
+        lng,
+        altMeters,
+        isMoon = false,
+      ) => {
+        const GMST0 = (100.46 + 0.985647 * Math.floor(n)) % 360;
+        let LST = (GMST0 + utHour * 15 * 1.0027379 + lng) % 360;
+        if (LST < 0) LST += 360;
+        let HA = (LST * Math.PI) / 180 - alpha;
+        HA = Math.atan2(Math.sin(HA), Math.cos(HA));
 
-      const latRad = (lat * Math.PI) / 180;
-      const sinAlt = Math.sin(latRad) * Math.sin(delta) + Math.cos(latRad) * Math.cos(delta) * Math.cos(HA);
-      const alt = Math.asin(Math.max(-1, Math.min(1, sinAlt)));
+        const latRad = (lat * Math.PI) / 180;
+        const sinAlt =
+          Math.sin(latRad) * Math.sin(delta) +
+          Math.cos(latRad) * Math.cos(delta) * Math.cos(HA);
+        const alt = Math.asin(Math.max(-1, Math.min(1, sinAlt)));
 
-      const az = Math.atan2(-Math.sin(HA), Math.tan(delta) * Math.cos(latRad) - Math.sin(latRad) * Math.cos(HA));
-      let azimuth = (az * 180) / Math.PI;
-      if (azimuth < 0) azimuth += 360;
+        const az = Math.atan2(
+          -Math.sin(HA),
+          Math.tan(delta) * Math.cos(latRad) - Math.sin(latRad) * Math.cos(HA),
+        );
+        let azimuth = (az * 180) / Math.PI;
+        if (azimuth < 0) azimuth += 360;
 
-      let altDeg = (alt * 180) / Math.PI;
-      if (isMoon && altDeg > -6) {
-        const rho = 1.0 + altMeters / 6378137;
-        const pi = (57.05 / 60) * (Math.PI / 180);
-        altDeg = Math.atan2(Math.sin(alt) - rho * Math.sin(pi), Math.cos(alt)) * 180 / Math.PI;
-      }
-      if (altDeg > -0.5) {
-        const rMinutes = 1.02 / Math.tan(((altDeg + 10.3 / (altDeg + 5.11)) * Math.PI) / 180);
-        altDeg += (rMinutes / 60) * Math.exp(-altMeters / 8500);
-      }
-      return { altitude: Math.max(-90, Math.min(90, altDeg)), azimuth, hourAngle: HA };
-    };
+        let altDeg = (alt * 180) / Math.PI;
+        if (isMoon && altDeg > -6) {
+          const rho = 1.0 + altMeters / 6378137;
+          const pi = (57.05 / 60) * (Math.PI / 180);
+          altDeg =
+            (Math.atan2(Math.sin(alt) - rho * Math.sin(pi), Math.cos(alt)) *
+              180) /
+            Math.PI;
+        }
+        if (altDeg > -0.5) {
+          const rMinutes =
+            1.02 /
+            Math.tan(((altDeg + 10.3 / (altDeg + 5.11)) * Math.PI) / 180);
+          altDeg += (rMinutes / 60) * Math.exp(-altMeters / 8500);
+        }
+        return {
+          altitude: Math.max(-90, Math.min(90, altDeg)),
+          azimuth,
+          hourAngle: HA,
+        };
+      };
 
-    const getPhasePath = (phase, cx = 50, r = 48) => {
-      const k = Math.cos(phase * 2 * Math.PI);
-      const rx = Math.abs(r * k);
-      const sweep1 = phase <= 0.5 ? 1 : 0;
-      const sweep2 = k >= 0 ? (phase <= 0.5 ? 0 : 1) : (phase <= 0.5 ? 1 : 0);
-      return `M ${cx} ${cx - r} A ${r} ${r} 0 0 ${sweep1} ${cx} ${cx + r} A ${rx} ${r} 0 0 ${sweep2} ${cx} ${cx - r} Z`;
-    };
+      const getPhasePath = (phase, cx = 50, r = 48) => {
+        const k = Math.cos(phase * 2 * Math.PI);
+        const rx = Math.abs(r * k);
+        const sweep1 = phase <= 0.5 ? 1 : 0;
+        const sweep2 = k >= 0 ? (phase <= 0.5 ? 0 : 1) : phase <= 0.5 ? 1 : 0;
+        return `M ${cx} ${cx - r} A ${r} ${r} 0 0 ${sweep1} ${cx} ${cx + r} A ${rx} ${r} 0 0 ${sweep2} ${cx} ${cx - r} Z`;
+      };
 
-    const CONFIG = {
-      mode: 'sky',
-      size: 500,
-      skySize: 500,
-      moonSize: 50,
-      latitude: 39.9042,
-      longitude: 116.4074,
-      altitudeMeters: 0,
-      showEarthshine: true,
-      showLabels: true,
-      showAtmosphere: true
-    };
+      const CONFIG = {
+        mode: "sky",
+        latitude: 39.9042,
+        longitude: 116.4074,
+        altitudeMeters: 0,
+        showEarthshine: true,
+        showLabels: true,
+        showAtmosphere: true,
+      };
 
-    let moonBitmap = null;
-    let cachedOrthoTexture = null;
+      let cachedSourcePixels = null;
+      let memoizedTextureURL = null;
+      let lastLibration = { lng: null, lat: null };
+      let lastCoords = { lat: null, lng: null };
 
-    const loadMoonBitmap = () => {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => createImageBitmap(img).then(resolve).catch(reject);
-        img.onerror = reject;
-        img.src = 'moon.webp';
-      });
-    };
+      const loadMoonBitmap = () => {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            canvas.width = img.width;
+            canvas.height = img.height;
+            const ctx = canvas.getContext("2d", { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0);
+            cachedSourcePixels = ctx.getImageData(0, 0, img.width, img.height);
+            resolve();
+          };
+          img.onerror = reject;
+          img.src = "moon.webp";
+        });
+      };
 
-    const renderOrthoTexture = (astroData) => {
-      if (!moonBitmap) return null;
-      const { width, height } = moonBitmap;
-      if (width <= 0 || height <= 0) return null;
+      const renderOrthoTexture = (astroData) => {
+        if (!cachedSourcePixels) return null;
 
-      const baseDiameter = CONFIG.mode === 'sky' ? CONFIG.moonSize : CONFIG.size;
-      const dpr = Math.max(1, devicePixelRatio);
-      const targetSize = Math.min(height, Math.floor(baseDiameter * dpr));
-      if (targetSize <= 0) return null;
+        if (
+          lastLibration.lng !== null &&
+          Math.abs(astroData.librationLngRad - lastLibration.lng) < 0.001 &&
+          Math.abs(astroData.librationLatRad - lastLibration.lat) < 0.001
+        ) {
+          return memoizedTextureURL;
+        }
 
-      const srcCanvas = document.createElement('canvas');
-      srcCanvas.width = width;
-      srcCanvas.height = height;
-      const srcCtx = srcCanvas.getContext('2d');
-      if (!srcCtx) return null;
-      srcCtx.drawImage(moonBitmap, 0, 0);
-      const srcData = srcCtx.getImageData(0, 0, width, height);
+        const { width, height, data: srcData } = cachedSourcePixels;
+        const targetSize = 512;
 
-      const dstCanvas = document.createElement('canvas');
-      dstCanvas.width = targetSize;
-      dstCanvas.height = targetSize;
-      const dstCtx = dstCanvas.getContext('2d');
-      if (!dstCtx) return null;
-      const dstData = dstCtx.createImageData(targetSize, targetSize);
-      const R = targetSize / 2;
+        const dstCanvas = document.createElement("canvas");
+        dstCanvas.width = targetSize;
+        dstCanvas.height = targetSize;
+        const dstCtx = dstCanvas.getContext("2d");
+        const dstImgData = dstCtx.createImageData(targetSize, targetSize);
+        const dstData = dstImgData.data;
 
-      const cosLng = Math.cos(astroData.librationLngRad);
-      const sinLng = Math.sin(astroData.librationLngRad);
-      const cosLat = Math.cos(astroData.librationLatRad);
-      const sinLat = Math.sin(astroData.librationLatRad);
+        const R = targetSize / 2;
+        const R_sq = R * R;
 
-      for (let y = 0; y < targetSize; y++) {
-        const dy = y - R;
-        for (let x = 0; x < targetSize; x++) {
-          const dx = x - R;
-          const distSq = dx * dx + dy * dy;
+        const cosLng = Math.cos(astroData.librationLngRad);
+        const sinLng = Math.sin(astroData.librationLngRad);
+        const cosLat = Math.cos(astroData.librationLatRad);
+        const sinLat = Math.sin(astroData.librationLatRad);
 
-          if (distSq <= R * R) {
-            const nx = dx / R;
-            const ny = -dy / R;
-            const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+        for (let y = 0; y < targetSize; y++) {
+          const dy = y - R;
+          const dy_sq = dy * dy;
+          for (let x = 0; x < targetSize; x++) {
+            const dx = x - R;
+            const distSq = dx * dx + dy_sq;
 
-            const x1 = nx * cosLng + nz * sinLng;
-            const y1 = ny;
-            const z1 = -nx * sinLng + nz * cosLng;
+            if (distSq <= R_sq) {
+              const nx = dx / R;
+              const ny = -dy / R;
+              const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
 
-            const x2 = x1;
-            const y2 = y1 * cosLat - z1 * sinLat;
-            const z2 = y1 * sinLat + z1 * cosLat;
+              const x1 = nx * cosLng + nz * sinLng;
+              const y1 = ny;
+              const z1 = -nx * sinLng + nz * cosLng;
 
-            const phi = Math.asin(Math.max(-1, Math.min(1, y2)));
-            const lambda = Math.atan2(x2, z2);
+              const x2 = x1;
+              const y2 = y1 * cosLat - z1 * sinLat;
+              const z2 = y1 * sinLat + z1 * cosLat;
 
-            const u = ((lambda + Math.PI) / (2 * Math.PI)) * width;
-            const v = ((Math.PI / 2 - phi) / Math.PI) * height;
+              const phi = Math.asin(Math.max(-1, Math.min(1, y2)));
+              const lambda = Math.atan2(x2, z2);
 
-            const srcX = Math.min(width - 1, Math.max(0, Math.floor(u)));
-            const srcY = Math.min(height - 1, Math.max(0, Math.floor(v)));
+              const u = ((lambda + Math.PI) / (2 * Math.PI)) * width;
+              const v = ((Math.PI / 2 - phi) / Math.PI) * height;
 
-            const srcIdx = (srcY * width + srcX) * 4;
-            const dstIdx = (y * targetSize + x) * 4;
+              const srcX = Math.min(width - 1, Math.max(0, Math.floor(u)));
+              const srcY = Math.min(height - 1, Math.max(0, Math.floor(v)));
 
-            dstData.data[dstIdx] = srcData.data[srcIdx];
-            dstData.data[dstIdx + 1] = srcData.data[srcIdx + 1];
-            dstData.data[dstIdx + 2] = srcData.data[srcIdx + 2];
-            dstData.data[dstIdx + 3] = 255;
+              const srcIdx = (srcY * width + srcX) * 4;
+              const dstIdx = (y * targetSize + x) * 4;
+
+              dstData[dstIdx] = srcData[srcIdx];
+              dstData[dstIdx + 1] = srcData[srcIdx + 1];
+              dstData[dstIdx + 2] = srcData[srcIdx + 2];
+              dstData[dstIdx + 3] = 255;
+            }
           }
         }
-      }
-      dstCtx.putImageData(dstData, 0, 0);
-      return dstCanvas.toDataURL();
-    };
 
-    const runPipeline = () => {
-      const evaluationDate = new Date();
-      const jd = toJulianDate(evaluationDate);
-      const n = jd - 2451545.5;
-      const utHour = evaluationDate.getUTCHours() + evaluationDate.getUTCMinutes() / 60 + evaluationDate.getUTCSeconds() / 3600;
+        dstCtx.putImageData(dstImgData, 0, 0);
+        memoizedTextureURL = dstCanvas.toDataURL("image/webp", 0.8);
 
-      const sun = getSunCoords(n);
-      const moonCoords = getMoonCoords(n);
-      const sunPos = toHorizontal(sun.alpha, sun.delta, n, utHour, CONFIG.latitude, CONFIG.longitude, CONFIG.altitudeMeters, false);
-      const moonPos = toHorizontal(moonCoords.alpha, moonCoords.delta, n, utHour, CONFIG.latitude, CONFIG.longitude, CONFIG.altitudeMeters, true);
+        lastLibration.lng = astroData.librationLngRad;
+        lastLibration.lat = astroData.librationLatRad;
+        return memoizedTextureURL;
+      };
 
-      let phase = ((moonCoords.lambda - sun.lambda) % 360) / 360;
-      if (phase < 0) phase += 1;
+      const runPipeline = () => {
+        const evaluationDate = new Date();
+        const jd = toJulianDate(evaluationDate);
+        const n = jd - 2451545.5;
+        const utHour =
+          evaluationDate.getUTCHours() +
+          evaluationDate.getUTCMinutes() / 60 +
+          evaluationDate.getUTCSeconds() / 3600;
 
-      let renderRotation = 0;
-      if (CONFIG.mode === 'sky') {
-        const dAz = ((sunPos.azimuth - moonPos.azimuth) * Math.PI) / 180;
-        const dAlt = ((sunPos.altitude - moonPos.altitude) * Math.PI) / 180;
-        renderRotation = Math.atan2(Math.sin(dAz), Math.sin(dAlt)) * (180 / Math.PI);
-      } else {
-        renderRotation = CONFIG.latitude < 0 ? 180 : 0;
-      }
+        const sun = getSunCoords(n);
+        const moonCoords = getMoonCoords(n);
+        const sunPos = toHorizontal(
+          sun.alpha,
+          sun.delta,
+          n,
+          utHour,
+          CONFIG.latitude,
+          CONFIG.longitude,
+          CONFIG.altitudeMeters,
+          false,
+        );
+        const moonPos = toHorizontal(
+          moonCoords.alpha,
+          moonCoords.delta,
+          n,
+          utHour,
+          CONFIG.latitude,
+          CONFIG.longitude,
+          CONFIG.altitudeMeters,
+          true,
+        );
 
-      let dLng = moonCoords.lambda - moonCoords.L0;
-      if (dLng > 180) dLng -= 360; if (dLng < -180) dLng += 360;
+        let phase = ((moonCoords.lambda - sun.lambda) % 360) / 360;
+        if (phase < 0) phase += 1;
 
-      const shadowLng = (sun.lambda + 180) % 360;
-      let dEclipseLng = moonCoords.lambda - shadowLng;
-      if (dEclipseLng > 180) dEclipseLng -= 360; if (dEclipseLng < -180) dEclipseLng += 360;
-
-      const betaDeg = (moonCoords.beta * 180) / Math.PI;
-      const shadowDist = Math.sqrt(dEclipseLng * dEclipseLng + betaDeg * betaDeg);
-
-      const rUmbra = 0.75, rPenumbra = 1.28, rMoon = 0.26;
-      let eclipseType = 'none', umbraIntensity = 0, penumbraIntensity = 0;
-
-      if (shadowDist < rPenumbra + rMoon) {
-        eclipseType = 'penumbral';
-        penumbraIntensity = Math.min(1, Math.max(0, (rPenumbra + rMoon - shadowDist) / (2 * rMoon)));
-        if (shadowDist < rUmbra + rMoon) {
-          eclipseType = 'partial';
-          umbraIntensity = Math.min(1, Math.max(0, (rUmbra + rMoon - shadowDist) / (2 * rMoon)));
-          if (shadowDist < rUmbra - rMoon) { eclipseType = 'total'; umbraIntensity = 1; }
+        let renderRotation = 0;
+        if (CONFIG.mode === "sky") {
+          const dAz = ((sunPos.azimuth - moonPos.azimuth) * Math.PI) / 180;
+          const dAlt = ((sunPos.altitude - moonPos.altitude) * Math.PI) / 180;
+          renderRotation =
+            Math.atan2(Math.sin(dAz), Math.sin(dAlt)) * (180 / Math.PI);
+        } else {
+          renderRotation = CONFIG.latitude < 0 ? 180 : 0;
         }
-      }
 
-      const scale = 48 / rMoon;
-      const eclipseX = 50 - dEclipseLng * scale;
-      const eclipseY = 50 + betaDeg * scale;
-      const eclipseRUmbra = rUmbra * scale;
+        let dLng = moonCoords.lambda - moonCoords.L0;
+        if (dLng > 180) dLng -= 360;
+        if (dLng < -180) dLng += 360;
 
-      const astroData = {
-        librationLngRad: (dLng * Math.PI) / 180,
-        librationLatRad: (moonCoords.beta * Math.PI) / 180,
-      };
+        const shadowLng = (sun.lambda + 180) % 360;
+        let dEclipseLng = moonCoords.lambda - shadowLng;
+        if (dEclipseLng > 180) dEclipseLng -= 360;
+        if (dEclipseLng < -180) dEclipseLng += 360;
 
-      cachedOrthoTexture = renderOrthoTexture(astroData);
+        const betaDeg = (moonCoords.beta * 180) / Math.PI;
+        const shadowDist = Math.sqrt(
+          dEclipseLng * dEclipseLng + betaDeg * betaDeg,
+        );
 
-      const alt = moonPos.altitude;
-      const radiusRatio = Math.max(0, (90 - alt) / 90);
-      const azRad = (moonPos.azimuth * Math.PI) / 180;
+        const rUmbra = 0.75,
+          rPenumbra = 1.28,
+          rMoon = 0.26;
+        let eclipseType = "none",
+          umbraIntensity = 0,
+          penumbraIntensity = 0;
 
-      let atmFilter = 'none';
-      if (CONFIG.showAtmosphere && alt < 15) {
-        atmFilter = alt <= -5
-          ? 'brightness(0.08) sepia(0.9) blur(1.5px)'
-          : `brightness(${0.2 + 0.2 * ((alt + 5) / 20)}) sepia(${1 - (alt + 5) / 20}) hue-rotate(-15deg)`;
-      }
+        if (shadowDist < rPenumbra + rMoon) {
+          eclipseType = "penumbral";
+          penumbraIntensity = Math.min(
+            1,
+            Math.max(0, (rPenumbra + rMoon - shadowDist) / (2 * rMoon)),
+          );
+          if (shadowDist < rUmbra + rMoon) {
+            eclipseType = "partial";
+            umbraIntensity = Math.min(
+              1,
+              Math.max(0, (rUmbra + rMoon - shadowDist) / (2 * rMoon)),
+            );
+            if (shadowDist < rUmbra - rMoon) {
+              eclipseType = "total";
+              umbraIntensity = 1;
+            }
+          }
+        }
 
-      const moonPosition = {
-        x: 50 + radiusRatio * Math.sin(azRad) * 50,
-        y: 50 - radiusRatio * Math.cos(azRad) * 50,
-        visible: alt >= -6,
-        filter: atmFilter,
-      };
+        const scale = 48 / rMoon;
+        const eclipseX = 50 - dEclipseLng * scale;
+        const eclipseY = 50 + betaDeg * scale;
+        const eclipseRUmbra = rUmbra * scale;
 
-      const texturePattern = cachedOrthoTexture ? `
+        const astroData = {
+          librationLngRad: (dLng * Math.PI) / 180,
+          librationLatRad: (moonCoords.beta * Math.PI) / 180,
+        };
+
+        const textureURL = renderOrthoTexture(astroData);
+
+        const alt = moonPos.altitude;
+        const radiusRatio = Math.max(0, (90 - alt) / 90);
+        const azRad = (moonPos.azimuth * Math.PI) / 180;
+
+        let atmFilter = "none";
+        if (CONFIG.showAtmosphere && alt < 15) {
+          atmFilter =
+            alt <= -5
+              ? "brightness(0.08) sepia(0.9) blur(1.5px)"
+              : `brightness(${0.2 + 0.2 * ((alt + 5) / 20)}) sepia(${1 - (alt + 5) / 20}) hue-rotate(-15deg)`;
+        }
+
+        const moonPosition = {
+          x: 50 + radiusRatio * Math.sin(azRad) * 50,
+          y: 50 - radiusRatio * Math.cos(azRad) * 50,
+          visible: alt >= -6,
+          filter: atmFilter,
+        };
+
+        const texturePattern = textureURL
+          ? `
         <pattern id="native-pattern" x="2" y="2" width="96" height="96" patternUnits="userSpaceOnUse">
-          <image href="${cachedOrthoTexture}" x="0" y="0" width="96" height="96" preserveAspectRatio="xMidYMid meet" />
+          <image href="${textureURL}" x="0" y="0" width="96" height="96" preserveAspectRatio="xMidYMid meet" />
         </pattern>
-      ` : '';
+      `
+          : "";
 
-      const eclipseCircleUmbraSh = eclipseType !== 'none' ? `
-        <circle cx="${eclipseX}" cy="${eclipseY}" r="${eclipseRUmbra}" fill="black" filter="url(#native-blur)" />
-      ` : '';
+        const eclipseCircleUmbraSh =
+          eclipseType !== "none"
+            ? `<circle cx="${eclipseX}" cy="${eclipseY}" r="${eclipseRUmbra}" fill="black" filter="url(#native-blur)" />`
+            : "";
+        const eclipseCircleUmbraBl =
+          eclipseType !== "none"
+            ? `<circle cx="${eclipseX}" cy="${eclipseY}" r="${eclipseRUmbra}" fill="white" filter="url(#native-blur)" />`
+            : "";
 
-      const eclipseCircleUmbraBl = eclipseType !== 'none' ? `
-        <circle cx="${eclipseX}" cy="${eclipseY}" r="${eclipseRUmbra}" fill="white" filter="url(#native-blur)" />
-      ` : '';
+        const earthshineNode = CONFIG.showEarthshine
+          ? `
+        <circle cx="50" cy="50" r="48" fill="${textureURL ? "url(#native-pattern)" : "#16171a"}" class="opacity-25 mix-blend-screen brightness-50 saturate-50" />
+      `
+          : `<circle cx="50" cy="50" r="48" fill="#010203" />`;
 
-      const earthshineNode = CONFIG.showEarthshine ? `
-        <circle cx="50" cy="50" r="48" fill="${cachedOrthoTexture ? 'url(#native-pattern)' : '#16171a'}" class="opacity-25 mix-blend-screen brightness-50 saturate-50" />
-      ` : `
-        <circle cx="50" cy="50" r="48" fill="#010203" />
-      `;
-
-      const penumbraBrightnessFilter = eclipseType === 'penumbral' ? `style="filter: brightness(${1 - penumbraIntensity * 0.4});"` : '';
-
-      const bloodNode = umbraIntensity > 0 ? `
+        const penumbraBrightnessFilter =
+          eclipseType === "penumbral"
+            ? `style="filter: brightness(${1 - penumbraIntensity * 0.4});"`
+            : "";
+        const bloodNode =
+          umbraIntensity > 0
+            ? `
         <g mask="url(#native-eclipse-mask)">
-          <circle cx="50" cy="50" r="48" fill="${cachedOrthoTexture ? 'url(#native-pattern)' : '#3a3c40'}" class="mix-blend-screen" style="filter: sepia(1) hue-rotate(-35deg) saturate(2) brightness(0.24);" />
+          <circle cx="50" cy="50" r="48" fill="${textureURL ? "url(#native-pattern)" : "#3a3c40"}" class="mix-blend-screen" style="filter: sepia(1) hue-rotate(-35deg) saturate(2) brightness(0.24);" />
         </g>
-      ` : '';
+      `
+            : "";
 
-      const moonSphereSvg = `
-        <svg viewBox="0 0 100 100" class="h-full w-full overflow-visible select-none">
+        const moonSphereSvg = `
+        <svg viewBox="0 0 100 100" class="w-full h-full overflow-visible select-none drop-shadow-[0_0_35px_rgba(255,255,255,0.06)]">
           <defs>
             <clipPath id="native-clip"><circle cx="50" cy="50" r="48" /></clipPath>
             ${texturePattern}
@@ -325,111 +440,139 @@
               ${eclipseCircleUmbraBl}
             </mask>
           </defs>
-          <g ${renderRotation !== 0 ? `transform="rotate(${renderRotation}, 50, 50)"` : ''} clip-path="url(#native-clip)">
+          <g ${renderRotation !== 0 ? `transform="rotate(${renderRotation}, 50, 50)"` : ""} clip-path="url(#native-clip)">
             ${earthshineNode}
-            <circle cx="50" cy="50" r="48" fill="${cachedOrthoTexture ? 'url(#native-pattern)' : '#404245'}" mask="url(#native-mask)" ${penumbraBrightnessFilter} class="brightness-105 contrast-105" />
+            <circle cx="50" cy="50" r="48" fill="${textureURL ? "url(#native-pattern)" : "#404245"}" mask="url(#native-mask)" ${penumbraBrightnessFilter} class="brightness-105 contrast-105" />
             ${bloodNode}
             <circle cx="50" cy="50" r="48" fill="url(#native-shading)" pointer-events="none" class="mix-blend-multiply" />
           </g>
         </svg>
       `;
 
-      const container = document.getElementById('view-container');
+        const container = document.getElementById("view-container");
 
-      if (CONFIG.mode === 'sky') {
-        const labelsHtml = CONFIG.showLabels ? `
-          <div class="pointer-events-none absolute inset-0 text-[10px] font-semibold text-slate-700/70 tracking-widest">
+        if (CONFIG.mode === "sky") {
+          const labelsHtml = CONFIG.showLabels
+            ? `
+          <div class="pointer-events-none absolute inset-0 text-[10px] sm:text-xs font-semibold text-slate-700/70 tracking-widest">
             <span class="absolute top-2.5 left-1/2 -translate-x-1/2">N</span>
             <span class="absolute bottom-2.5 left-1/2 -translate-x-1/2">S</span>
             <span class="absolute top-1/2 left-2.5 -translate-y-1/2">W</span>
             <span class="absolute top-1/2 right-2.5 -translate-y-1/2">E</span>
           </div>
-        ` : '';
+        `
+            : "";
 
-        const moonNodeHtml = moonPosition.visible ? `
-          <div class="moon-wrapper absolute shadow-inner rounded-full" style="left: ${moonPosition.x}%; top: ${moonPosition.y}%; width: ${CONFIG.moonSize}px; height: ${CONFIG.moonSize}px; filter: ${moonPosition.filter};">
+          const moonNodeHtml = moonPosition.visible
+            ? `
+          <div class="moon-wrapper absolute shadow-inner rounded-full w-[12%] h-[12%]" style="left: ${moonPosition.x}%; top: ${moonPosition.y}%; filter: ${moonPosition.filter};">
             ${moonSphereSvg}
           </div>
-        ` : '';
+        `
+            : "";
 
-        container.innerHTML = `
-          <div class="relative overflow-hidden rounded-full border border-slate-900 bg-gradient-to-b from-slate-950 to-black shadow-2xl shadow-indigo-950/10" style="width: ${CONFIG.skySize}px; height: ${CONFIG.skySize}px;">
+          container.innerHTML = `
+          <div class="relative overflow-hidden w-full h-full rounded-full border border-slate-900 bg-gradient-to-b from-slate-950 to-black shadow-2xl shadow-indigo-950/10">
             ${labelsHtml}
-            <div class="pointer-events-none absolute inset-6 rounded-full border border-slate-900/40"></div>
-            <div class="pointer-events-none absolute inset-16 rounded-full border border-slate-900/20"></div>
+            <div class="pointer-events-none absolute inset-6 sm:inset-10 rounded-full border border-slate-900/40"></div>
+            <div class="pointer-events-none absolute inset-16 sm:inset-24 rounded-full border border-slate-900/20"></div>
             ${moonNodeHtml}
           </div>
         `;
-      } else {
-        container.innerHTML = `
-          <div class="drop-shadow-[0_0_35px_rgba(255,255,255,0.06)]" style="width: ${CONFIG.size}px; height: ${CONFIG.size}px;">
+        } else {
+          container.innerHTML = `
+          <div class="w-[85%] h-[85%]">
             ${moonSphereSvg}
           </div>
         `;
-      }
-    };
+        }
+      };
 
-    const switchMode = (targetMode) => {
-      CONFIG.mode = targetMode;
-      const btnSky = document.getElementById('btn-sky');
-      const btnSphere = document.getElementById('btn-sphere');
+      const switchMode = (targetMode) => {
+        if (CONFIG.mode === targetMode) return;
+        CONFIG.mode = targetMode;
+        const btnSky = document.getElementById("btn-sky");
+        const btnSphere = document.getElementById("btn-sphere");
 
-      if (targetMode === 'sky') {
-        btnSky.className = "rounded-lg px-5 py-2 text-xs font-semibold uppercase tracking-wider transition-all duration-200 cursor-pointer bg-slate-800 text-white shadow-md";
-        btnSphere.className = "rounded-lg px-5 py-2 text-xs font-semibold uppercase tracking-wider transition-all duration-200 cursor-pointer text-slate-400 hover:text-slate-200";
-      } else {
-        btnSphere.className = "rounded-lg px-5 py-2 text-xs font-semibold uppercase tracking-wider transition-all duration-200 cursor-pointer bg-slate-800 text-white shadow-md";
-        btnSky.className = "rounded-lg px-5 py-2 text-xs font-semibold uppercase tracking-wider transition-all duration-200 cursor-pointer text-slate-400 hover:text-slate-200";
-      }
-      runPipeline();
-    };
+        const activeClasses =
+          "rounded-lg px-5 py-2 text-xs font-semibold uppercase tracking-wider transition-all duration-200 cursor-pointer bg-slate-800 text-white shadow-md";
+        const inactiveClasses =
+          "rounded-lg px-5 py-2 text-xs font-semibold uppercase tracking-wider transition-all duration-200 cursor-pointer text-slate-400 hover:text-slate-200";
 
-    const init = async () => {
-      try {
-        moonBitmap = await loadMoonBitmap();
-      } catch (e) {
-        console.error("Texture asset load failed, falling back to vector structural mesh maps.", e);
-      }
+        btnSky.className =
+          targetMode === "sky" ? activeClasses : inactiveClasses;
+        btnSphere.className =
+          targetMode === "sphere" ? activeClasses : inactiveClasses;
 
-      document.getElementById('btn-sky').addEventListener('click', () => switchMode('sky'));
-      document.getElementById('btn-sphere').addEventListener('click', () => switchMode('sphere'));
+        runPipeline();
+      };
 
-      if (navigator.geolocation) {
-        navigator.geolocation.watchPosition(
-          (position) => {
-            CONFIG.latitude = position.coords.latitude;
-            CONFIG.longitude = position.coords.longitude;
-            CONFIG.altitudeMeters = position.coords.altitude ?? 0;
+      const init = async () => {
+        try {
+          await loadMoonBitmap();
+        } catch (e) {
+          console.error(
+            "Texture asset load failed, falling back to vector structural mesh maps.",
+            e,
+          );
+        }
 
-            const statusNode = document.getElementById('status');
-            if (statusNode) statusNode.classList.add('hidden');
+        document
+          .getElementById("btn-sky")
+          .addEventListener("click", () => switchMode("sky"));
+        document
+          .getElementById("btn-sphere")
+          .addEventListener("click", () => switchMode("sphere"));
 
-            const viewContainer = document.getElementById('view-container');
-            if (viewContainer) viewContainer.classList.remove('opacity-0', 'scale-95');
+        if (navigator.geolocation) {
+          navigator.geolocation.watchPosition(
+            (position) => {
+              const {
+                latitude: lat,
+                longitude: lng,
+                altitude: alt,
+              } = position.coords;
+              const dLat = Math.abs(lat - lastCoords.lat);
+              const dLng = Math.abs(lng - lastCoords.lng);
+              if (lastCoords.lat !== null && dLat < 0.001 && dLng < 0.001)
+                return;
 
-            runPipeline();
-          },
-          (error) => {
-            console.error(error);
-            const statusNode = document.getElementById('status');
-            if (statusNode) {
-              statusNode.className = "text-xs font-medium text-slate-500 bg-slate-950 px-4 py-2 rounded-md border border-slate-900";
-              statusNode.innerText = "Notice: Geolocation access denied. Running under baseline parameters.";
-            }
-            const viewContainer = document.getElementById('view-container');
-            if (viewContainer) viewContainer.classList.remove('opacity-0', 'scale-95');
+              CONFIG.latitude = lat;
+              CONFIG.longitude = lng;
+              CONFIG.altitudeMeters = alt ?? 0;
+              lastCoords = { lat, lng };
 
-            runPipeline();
-          },
-          { enableHighAccuracy: true }
-        );
-      }
+              const statusNode = document.getElementById("status");
+              if (statusNode) statusNode.classList.add("hidden");
 
-      setInterval(runPipeline, 60000);
-    };
+              const viewContainer = document.getElementById("view-container");
+              if (viewContainer)
+                viewContainer.classList.remove("opacity-0", "scale-95");
 
-    addEventListener('load', init);
-  </script>
-</body>
+              runPipeline();
+            },
+            (error) => {
+              console.warn(
+                "Geolocation denied, running under baseline parameters.",
+                error,
+              );
+              const statusNode = document.getElementById("status");
+              if (statusNode) statusNode.classList.add("hidden");
+              const viewContainer = document.getElementById("view-container");
+              if (viewContainer)
+                viewContainer.classList.remove("opacity-0", "scale-95");
+              runPipeline();
+            },
+            { enableHighAccuracy: true, maximumAge: 60000, timeout: 10000 },
+          );
+        } else {
+          runPipeline();
+        }
 
+        setInterval(runPipeline, 60000);
+      };
+
+      addEventListener("load", init);
+    </script>
+  </body>
 </html>
